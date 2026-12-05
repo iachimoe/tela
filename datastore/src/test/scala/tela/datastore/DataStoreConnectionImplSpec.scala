@@ -91,9 +91,9 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
   private def testHTMLFileMetadata(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
       DataLocationPredicate -> HashOfTestHtmlFile,
-      TextContentPredicate -> fileContentLikeFromTika(13, "Hello", 1),
+      TextContentPredicate -> fileContentLikeFromTika(14, "Hello", 1),
       FileNamePredicate -> TestHtmlFileName.toString,
-      FileFormatPredicate -> s"$TextHtmlContentType; charset=ISO-8859-1"))
+      FileFormatPredicate -> s"$TextHtmlContentType; charset=windows-1252"))
 
   private def testICalFileMetadata(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
@@ -107,8 +107,8 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
       DataLocationPredicate -> (HashOfTestEmailFile + "/a.txt"), //TODO This path is wrong, as it doesn't reference which email contains it
       FileNamePredicate -> "a.txt",
       NamePredicate -> "a.txt",
-      TextContentPredicate -> fileContentLikeFromTika(20, "Test attachment content", 1),
-      FileFormatPredicate -> s"$PlainTextContentType; charset=US-ASCII"))
+      TextContentPredicate -> fileContentLikeFromTika(22, "Test attachment content", 1),
+      FileFormatPredicate -> s"$PlainTextContentType; charset=windows-1252"))
 
   private def testMbox(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
@@ -165,7 +165,7 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
         NamePredicate -> "Short, Silent MP3",
         LastModifiedPredicate -> literal(lastModified, XSD.DATETIME),
         TextContentPredicate -> fileContentLikeFromTika(prefixedNewlines,
-          "Short, Silent MP3\n\nShort, Silent MP3\ntela\nRock\n0.15673469\nXXX - \nSmall MP3 for testing tela", 1)),
+          "Short, Silent MP3\n\nShort, Silent MP3\ntela\nRock\nXXX - \nSmall MP3 for testing tela", 1)),
         Some(authorNode))
   }
 
@@ -174,7 +174,7 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
       DataLocationPredicate -> hash,
       FileNamePredicate -> TestTextFileName.toString,
       TextContentPredicate -> fileContentLikeFromTika(prefixedNewlines, fileContent(TestTextFile), 1),
-      FileFormatPredicate -> s"$PlainTextContentType; charset=ISO-8859-1",
+      FileFormatPredicate -> s"$PlainTextContentType; charset=windows-1252",
       LastModifiedPredicate -> literal(lastModified, XSD.DATETIME),
       NamePredicate -> TestTextFileName))
 
@@ -183,14 +183,14 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
       DataLocationPredicate -> HashOfTestZipFile,
       FileNamePredicate -> TestZipFileName.toString,
       FileFormatPredicate -> ZipFileContentType,
-      TextContentPredicate -> (fileContentLikeFromTika(12, s"music/$TestMP3FileName", 1) + fileContentLikeFromTika(2, "testTextFile.zip", 2))))
+      TextContentPredicate -> (fileContentLikeFromTika(11, s"music/$TestMP3FileName", 1) + fileContentLikeFromTika(2, "testTextFile.zip", 2))))
 
   private def testInnerZipFileMetadata(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
       DataLocationPredicate -> s"$HashOfTestZipFile/testTextFile.zip",
       FileNamePredicate -> "testTextFile.zip",
       FileFormatPredicate -> ZipFileContentType,
-      TextContentPredicate -> fileContentLikeFromTika(20, TestTextFileName.toString, 2),
+      TextContentPredicate -> fileContentLikeFromTika(26, TestTextFileName.toString, 2),
       LastModifiedPredicate -> literal("2022-07-22T12:57:01.000Z", XSD.DATETIME)))
 
   private def testTgzFileMetadata(uri: URI) =
@@ -205,14 +205,16 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
       DataLocationPredicate -> s"$HashOfTestTgzFile/$TestTarFileName",
       FileNamePredicate -> TestTarFileName,
       FileFormatPredicate -> TarFileContentType,
-      TextContentPredicate -> (fileContentLikeFromTika(14, s"mp3/music.tgz", 1) + fileContentLikeFromTika(2, TestTextFileName.toString, 2))))
+      LastModifiedPredicate -> literal("2026-04-10T15:28:35.000Z", XSD.DATETIME),
+      TextContentPredicate -> (fileContentLikeFromTika(15, s"mp3/music.tgz", 1) + fileContentLikeFromTika(2, TestTextFileName.toString, 2))))
 
   private def testMusicTarFileMetadata(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
       DataLocationPredicate -> s"$HashOfTestTgzFile/$TestTarFileName/mp3/music.tgz/music.tar",
       FileNamePredicate -> "music.tar",
       FileFormatPredicate -> TarFileContentType,
-      TextContentPredicate -> fileContentLikeFromTika(14, "music/testMP3.mp3", 2)))
+      LastModifiedPredicate -> literal("2026-04-10T15:27:36.000Z", XSD.DATETIME),
+      TextContentPredicate -> fileContentLikeFromTika(15, "music/testMP3.mp3", 2)))
 
   private def testMusicTgzFileMetadata(uri: URI) =
     createRDFModel(uri, GenericMediaFileType, Map(
@@ -220,7 +222,7 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
         FileNamePredicate -> "music.tgz",
         FileFormatPredicate -> GzipFileContentType,
         LastModifiedPredicate -> literal("2026-04-10T15:27:36.000Z", XSD.DATETIME),
-        TextContentPredicate -> fileContentLikeFromTika(17, "music.tar", 2)))
+        TextContentPredicate -> fileContentLikeFromTika(16, "music.tar", 2)))
 
   private val TestProfileInfoAsXML = <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
     <rdf:Description rdf:about={TestDataObjectUri.toString}>
@@ -266,7 +268,7 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
   "getDataStore" should "throw an IllegalArgumentException for a non-existent data store" in testEnvironment { environment =>
     assertThrows[IllegalArgumentException] {
       Await.result(DataStoreConnectionImpl.getDataStore(
-        NonExistentDataStore, TestUsername, ComplexObject(new URI(""), Map()), Map(),
+        NonExistentDataStore, TestUsername, ComplexObject(new URI(""), Vector.empty), Map.empty,
         environment.xmppSession, TestTikaConfigFile, () => UUID.randomUUID(), global), TestAwaitTimeout)
     }
   }
@@ -356,7 +358,7 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
 
   it should "store metadata from MP3 file in RDF store" in testEnvironment { environment =>
     createTempFileAndStoreContent(TestMP3, TestMP3FileName, Some(TestDateAsLocalDateTime), environment.connection)
-    assertURIContentsInDatastore(environment, URNWithTestUUIDAsURI, testMP3FileMetadata(HashOfTestMP3, 22, TestDateWithIsoInstantFormat))
+    assertURIContentsInDatastore(environment, URNWithTestUUIDAsURI, testMP3FileMetadata(HashOfTestMP3, 23, TestDateWithIsoInstantFormat))
   }
 
   it should "extract appropriate metadata from ical content" in testEnvironment { environment =>
@@ -374,15 +376,15 @@ class DataStoreConnectionImplSpec extends DataStoreBaseSpec {
 
   it should "store filename and last modified date" in testEnvironment { environment =>
     createTempFileAndStoreContent(TestTextFile, TestTextFileName, Some(TestDateAsLocalDateTime), environment.connection)
-    assertURIContentsInDatastore(environment, URNWithTestUUIDAsURI, testTextFileMetadata(HashOfTestTextFile, 13, TestDateWithIsoInstantFormat))
+    assertURIContentsInDatastore(environment, URNWithTestUUIDAsURI, testTextFileMetadata(HashOfTestTextFile, 14, TestDateWithIsoInstantFormat))
   }
 
   it should "extract metadata for all contents in a compound file format and index text" in testEnvironment { environment =>
     createTempFileAndStoreContent(TestZipFile, TestZipFileName, None, environment.connection)
     assertURIContentsInDatastore(environment, Map(
       URNWithTestUUIDAsURI -> testZipFileMetadata,
-      AdditionalTestUUID1AsURN -> testMP3FileMetadata(s"$HashOfTestZipFile/music/$TestMP3FileName", 29, TestFileLastModified),
-      AdditionalTestUUID2AsURN -> testTextFileMetadata(s"$HashOfTestZipFile/testTextFile.zip/$TestTextFileName", 20, TestFileLastModified),
+      AdditionalTestUUID1AsURN -> testMP3FileMetadata(s"$HashOfTestZipFile/music/$TestMP3FileName", 37, TestFileLastModified),
+      AdditionalTestUUID2AsURN -> testTextFileMetadata(s"$HashOfTestZipFile/testTextFile.zip/$TestTextFileName", 28, TestFileLastModified),
       AdditionalTestUUID3AsURN -> testInnerZipFileMetadata))
   }
 

@@ -1,15 +1,10 @@
 package tela.datastore
 
-import java.io.{BufferedInputStream, StringReader, StringWriter}
-import java.net.URI
-import java.nio.file.{Files, Path}
-import java.security.{DigestInputStream, MessageDigest}
-import java.util.{Formatter, Locale, UUID}
 import com.typesafe.scalalogging.Logger
-import org.apache.commons.math3.optim.linear.SolutionCallback
-import org.apache.tika.config.{ServiceLoader, TikaConfig}
+import org.apache.tika.config.loader.TikaLoader
+import org.apache.tika.io.TikaInputStream
 import org.apache.tika.metadata.{HttpHeaders, Metadata, TikaCoreProperties}
-import org.apache.tika.parser.{AutoDetectParser, ParseContext, RecursiveParserWrapper}
+import org.apache.tika.parser.{ParseContext, RecursiveParserWrapper}
 import org.apache.tika.sax.{BasicContentHandlerFactory, RecursiveParserWrapperHandler}
 import org.eclipse.rdf4j.model.Model
 import org.eclipse.rdf4j.model.impl.LinkedHashModel
@@ -24,9 +19,14 @@ import tela.baseinterfaces.{ComplexObject, DataStoreConnection, XMPPSession}
 import tela.datastore.DataStoreConnectionImpl.*
 import tela.datastore.PathsWithinContainer.TikaPathInfo
 
+import java.io.{StringReader, StringWriter}
+import java.net.URI
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.{Files, Path}
+import java.security.{DigestInputStream, MessageDigest}
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.{Formatter, Locale, UUID}
 import scala.concurrent.{ExecutionContext, Future}
 import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success}
@@ -86,14 +86,11 @@ class DataStoreConnectionImpl(root: Path, user: String,
 
   private val metadataMapper = new MetadataMapper(genericFileDataMap, dataMapping)
 
-  //TODO This rigmarole with the ServiceLoader is needed because without it the classloader it was defaulting to
-  //when running in the play framework (i.e. when actually running tela) could not find the ICalParser.
-  //Note that this did not happen with the unit tests, so they will all pass even without this specific ServiceLoader being used.
-  //Right now I'm not sure of the best way to fix this. Perhaps we should just specify a ServiceLoader that does what we want in our tika.xml
-  //For now, the fact that we are explicitly setting a ServiceLoader here means that any service loader related config
-  //in the tika config file will be ignored.
-  private val tikaParser = new RecursiveParserWrapper(
-    new AutoDetectParser(new TikaConfig(tikaConfigFile, new ServiceLoader(this.getClass.getClassLoader))))
+  //The classloader is passed explicitly because the default (the thread's context classloader) can't always see our
+  //resources, e.g. under sbt or the play framework, in which case ICalParser (registered via
+  //META-INF/services/org.apache.tika.parser.Parser) is silently left out of default-parser
+  private val tikaLoader = TikaLoader.load(tikaConfigFile, this.getClass.getClassLoader)
+  private val tikaParser = new RecursiveParserWrapper(tikaLoader.loadAutoDetectParser())
 
   override def closeConnection(): Future[Unit] = Future {
     log.info("Closing connection for user {}", user)
@@ -190,7 +187,7 @@ class DataStoreConnectionImpl(root: Path, user: String,
       overallMetadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, originalFileName.toString)
       lastModified.foreach(date => overallMetadata.set(TikaCoreProperties.MODIFIED, date.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)))
 
-      val stream = new BufferedInputStream(Files.newInputStream(fileLocation))
+      val stream = TikaInputStream.get(Files.newInputStream(fileLocation))
       try {
         tikaParser.parse(stream, handler, overallMetadata, context)
       } finally {
@@ -250,7 +247,7 @@ class DataStoreConnectionImpl(root: Path, user: String,
     val metadataMap = individualFileMetadata.names.map(key => key -> individualFileMetadata.getValues(key).toVector).toMap
 
     metadataMapper.convertMetadataToRDF(URNBaseForUUIDs + generateUUID(),
-      metadataMap.get(HttpHeaders.CONTENT_TYPE).flatMap(_.headOption),
+      metadataMap.get(HttpHeaders.CONTENT_TYPE.getName).flatMap(_.headOption),
       metadataMap,
       metadataMap.get(TikaCoreProperties.TIKA_CONTENT.getName).flatMap(_.headOption),
       maybePathToFile.map(path => s"$hash/$path").getOrElse(hash),

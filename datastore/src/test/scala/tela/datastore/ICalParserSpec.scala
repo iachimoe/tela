@@ -1,11 +1,12 @@
 package tela.datastore
 
-import java.nio.file.{Files, Path}
+import org.apache.tika.io.TikaInputStream
 
+import java.nio.file.{Files, Path}
 import org.apache.tika.metadata.{Metadata, TikaCoreProperties}
 import org.apache.tika.parser.ParseContext
 import org.apache.tika.sax.BodyContentHandler
-import org.scalatest.matchers.should.Matchers._
+import org.scalatest.matchers.should.Matchers.*
 
 class ICalParserSpec extends DataStoreBaseSpec {
   "ICalParser" should "extract title, description lat/long and date for event" in {
@@ -34,7 +35,7 @@ class ICalParserSpec extends DataStoreBaseSpec {
     val handler = new BodyContentHandler(-1)
     val context = new ParseContext()
 
-    val stream = Files.newInputStream(filename)
+    val stream = TikaInputStream.get(Files.newInputStream(filename))
     try {
       parser.parse(stream, handler, metadata, context)
       metadata

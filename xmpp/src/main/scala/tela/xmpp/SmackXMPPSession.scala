@@ -4,13 +4,13 @@ import java.net.URI
 import com.typesafe.scalalogging.Logger
 import org.jivesoftware.smack.SmackException.ConnectionException
 import org.jivesoftware.smack.XMPPException.XMPPErrorException
-import org.jivesoftware.smack.{packet, _}
+import org.jivesoftware.smack.{packet, *}
 import org.jivesoftware.smack.chat2.{Chat, ChatManager, IncomingChatMessageListener}
 import org.jivesoftware.smack.iqrequest.IQRequestHandler
 import org.jivesoftware.smack.packet.IQ.{IQChildElementXmlStringBuilder, Type}
 import org.jivesoftware.smack.packet.Presence.Mode
-import org.jivesoftware.smack.packet._
-import org.jivesoftware.smack.provider.{IQProvider, ProviderManager}
+import org.jivesoftware.smack.packet.*
+import org.jivesoftware.smack.provider.{IqProvider, ProviderManager}
 import org.jivesoftware.smack.roster.SubscribeListener.SubscribeAnswer
 import org.jivesoftware.smack.roster.{Roster, RosterListener, SubscribeListener}
 import org.jivesoftware.smack.sasl.SASLErrorException
@@ -18,22 +18,23 @@ import org.jivesoftware.smack.tcp.{XMPPTCPConnection, XMPPTCPConnectionConfigura
 import org.jivesoftware.smack.xml.XmlPullParser
 import org.jivesoftware.smackx.iqregister.AccountManager
 import org.jivesoftware.smackx.pubsub.PubSubException.NotAPubSubNodeException
-import org.jivesoftware.smackx.pubsub._
+import org.jivesoftware.smackx.pubsub.*
 import org.jivesoftware.smackx.pubsub.form.ConfigureForm
 import org.jivesoftware.smackx.pubsub.packet.PubSub
 import org.jivesoftware.smackx.xdata.FormField
 import org.jivesoftware.smackx.xdata.packet.DataForm
+import org.jxmpp.JxmppContext
 import org.jxmpp.jid.impl.JidCreate
 import org.jxmpp.jid.parts.Resourcepart
 import org.jxmpp.jid.{EntityBareJid, Jid}
 import org.jxmpp.util.XmppStringUtils
 import org.slf4j.LoggerFactory
 import tela.baseinterfaces
-import tela.baseinterfaces.{Presence, _}
-import tela.xmpp.SmackXMPPSession._
+import tela.baseinterfaces.{Presence, *}
+import tela.xmpp.SmackXMPPSession.*
 
 import scala.concurrent.{ExecutionContext, Future}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 object SmackXMPPSession {
   //TODO Allowing this for now in order to facilitate non-SSL localhost connections...
@@ -176,8 +177,8 @@ object SmackXMPPSession {
     }
   }
 
-  private[xmpp] class CallSignalProvider extends IQProvider[CallSignal] {
-    override def parse(parser: XmlPullParser, initialDepth: Int, xmlEnvironment: XmlEnvironment): CallSignal = {
+  private[xmpp] class CallSignalProvider extends IqProvider[CallSignal] {
+    override def parse(parser: XmlPullParser, initialDepth: Int, iqData: IqData, xmlEnvironment: XmlEnvironment, jxmppContext: JxmppContext): CallSignal = {
       parser.next()
       new CallSignal(parser.getText)
     }

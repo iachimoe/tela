@@ -9,6 +9,7 @@ import net.fortuna.ical4j.data.CalendarBuilder
 import net.fortuna.ical4j.model.component.CalendarComponent
 import net.fortuna.ical4j.model.property.{DtStart, Geo}
 import net.fortuna.ical4j.model.{Component, Property}
+import org.apache.tika.io.TikaInputStream
 import org.apache.tika.metadata.{Metadata, TikaCoreProperties}
 import org.apache.tika.mime.MediaType
 import org.apache.tika.parser.{ParseContext, Parser}
@@ -24,7 +25,7 @@ class ICalParser extends Parser {
 
   override def getSupportedTypes(context: ParseContext): util.Set[MediaType] = Collections.singleton(MediaType.parse(ICalContentType))
 
-  override def parse(stream: InputStream, handler: ContentHandler, metadata: Metadata, context: ParseContext): Unit = {
+  override def parse(stream: TikaInputStream, handler: ContentHandler, metadata: Metadata, context: ParseContext): Unit = {
     getVEventFromCalendar(stream).foreach(component => {
       property[Property](Property.SUMMARY, component).foreach(property => metadata.set(TikaCoreProperties.TITLE, property.getValue))
       property[Property](Property.DESCRIPTION, component).foreach(property => metadata.set(TikaCoreProperties.DESCRIPTION, property.getValue))

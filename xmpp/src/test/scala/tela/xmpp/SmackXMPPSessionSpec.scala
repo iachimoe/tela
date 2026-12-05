@@ -33,8 +33,9 @@ import org.scalatest.OptionValues
 import tela.baseinterfaces.*
 import tela.xmpp.SmackXMPPSession.{CallSignal, CallSignalElementName, DefaultPriority, DefaultStatusText, TelaURN}
 
+import java.net.InetAddress
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.xml.{Elem, NodeSeq, XML}
 import scala.concurrent.ExecutionContext.global
 
@@ -108,7 +109,7 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
   it should "ignore request to set presence to Unknown" in testEnvironment { environment =>
     val session = connectToServerAndGetSession(environment.connection, environment.sessionListener)
     setPresence(tela.baseinterfaces.Presence.Unknown, session)
-    verify(environment.connection, never()).sendStanzaInternal(any())
+    verify(environment.connection, never()).sendInternal(any())
   }
 
   private def setPresence(presence: tela.baseinterfaces.Presence, session: XMPPSession): Unit = {
@@ -240,12 +241,12 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
     val stanzaCollector = StanzaCollectorHelper.createStanzaCollector(contactsConnection)
     //Adding an arbitrary packet to make the test pass :/
     StanzaCollectorHelper.callProcessStanza(stanzaCollector, new Ping())
-    when(contactsConnection.createStanzaCollectorAndSend(argThat(new IQPacketMatcher(expectedRosterPacket)))).thenReturn(
-      stanzaCollector
+    when(contactsConnection.sendIqRequestAndWaitForResponse(argThat(new IQPacketMatcher(expectedRosterPacket)))).thenReturn(
+      expectedRosterPacket
     )
     Await.result(session.addContact(TestContact1), TestAwaitTimeout)
 
-    verify(contactsConnection).createStanzaCollectorAndSend(argThat(new IQPacketMatcher(expectedRosterPacket)))
+    verify(contactsConnection).sendIqRequestAndWaitForResponse(argThat(new IQPacketMatcher(expectedRosterPacket)))
   }
 
   private def createSessionWithMockConnectionForContactTesting(): (SmackXMPPSession, XMPPConnection) = {
@@ -307,8 +308,8 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
     val subscriptionAcceptedResponse = createSubscribedPresencePacket()
     subscriptionAcceptedResponse.setTo(contact2Jid)
 
-    verify(environment.connection).sendStanzaInternal(argThat(new PresenceMatcher(reciprocalSubscriptionRequest)))
-    verify(environment.connection).sendStanzaInternal(argThat(new PresenceMatcher(subscriptionAcceptedResponse)))
+    verify(environment.connection).sendInternal(argThat(new PresenceMatcher(reciprocalSubscriptionRequest)))
+    verify(environment.connection).sendInternal(argThat(new PresenceMatcher(subscriptionAcceptedResponse)))
   }
 
   "CallSignal" should "generate appropriate generate appropriate IQ packet of type 'get'" in testEnvironment { _ =>
@@ -326,14 +327,14 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
     val session = connectToServerAndGetSession(environment.connection, environment.sessionListener)
     Await.result(session.sendCallSignal(s"$TestBareJid/${SmackXMPPSession.DefaultResourceName}", TestCallSignalData), TestAwaitTimeout)
     val signal: CallSignal = createCallSignal(TestCallSignalData, s"$TestBareJid/${SmackXMPPSession.DefaultResourceName}", Type.set)
-    verify(environment.connection).sendStanzaInternal(argThat(new IQPacketMatcher(signal)))
+    verify(environment.connection).sendInternal(argThat(new IQPacketMatcher(signal)))
   }
 
   it should "append resource name if bare JID is supplied" in testEnvironment { environment =>
     val session = connectToServerAndGetSession(environment.connection, environment.sessionListener)
     Await.result(session.sendCallSignal(TestBareJid, TestCallSignalData), TestAwaitTimeout)
     val signal: CallSignal = createCallSignal(TestCallSignalData, s"$TestBareJid/${SmackXMPPSession.DefaultResourceName}", Type.set)
-    verify(environment.connection).sendStanzaInternal(argThat(new IQPacketMatcher(signal)))
+    verify(environment.connection).sendInternal(argThat(new IQPacketMatcher(signal)))
   }
 
   "call signal packet in underlying connection" should "trigger callSignalReceived event on session listener" in testEnvironment { environment =>
@@ -364,7 +365,7 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
     val session = connectToServerAndGetSession(environment.connection, environment.sessionListener)
     Await.result(session.sendChatMessage(TestBareJid, TestChatMessage), TestAwaitTimeout)
     val message: Message = createChatMessageBuilder().setBody(TestChatMessage).to(TestBareJid).build()
-    verify(environment.connection).sendStanzaInternal(argThat(new ChatMessagePacketMatcher(message)))
+    verify(environment.connection).sendInternal(argThat(new ChatMessagePacketMatcher(message)))
   }
 
   "chat message received by underlying connection" should "trigger chatMessageReceived in session listener" in testEnvironment { environment =>
@@ -442,9 +443,15 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
 
     override def isSecureConnection: Boolean = false
 
-    override def sendStanzaInternal(packet: Stanza): Unit = {}
+    override def sendIqRequestAndWaitForResponse[T <: IQ](request: IQ): T = {
+      request.asInstanceOf[T]
+    }
 
-    override def sendNonza(element: Nonza): Unit = {}
+    override def sendInternal(element: TopLevelStreamElement): Unit = {}
+
+    override def sendNonBlockingInternal(element: TopLevelStreamElement): Unit = {}
+
+    override def getLocalAddress: InetAddress = InetAddress.getLocalHost
 
     override def isUsingCompression: Boolean = false
 
@@ -468,7 +475,7 @@ class SmackXMPPSessionSpec extends BaseSpec with OptionValues {
   }
 
   private def verifyPresencePacketSent(connection: TestableXMPPConnection, presence: Presence): Unit = {
-    verify(connection).sendStanzaInternal(argThat(new PresenceMatcher(presence)))
+    verify(connection).sendInternal(argThat(new PresenceMatcher(presence)))
   }
 
   class CountingPresenceEventListener extends PresenceEventListener {

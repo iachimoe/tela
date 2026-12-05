@@ -27,7 +27,7 @@ enum MultiplicityStrategy {
 sealed trait RDFObjectDefinition
 
 //TODO is children a Map or a List?
-case class ComplexObject(objectType: URI, children: Map[URI, RDFObjectDefinition]) extends RDFObjectDefinition
+case class ComplexObject(objectType: URI, children: Vector[(URI, RDFObjectDefinition)]) extends RDFObjectDefinition
 
 case class SimpleObject(properties: Vector[String],
                         dataType: DataType = DataType.Text,

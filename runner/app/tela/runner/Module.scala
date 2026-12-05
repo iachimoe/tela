@@ -30,7 +30,7 @@ object Module {
 
   private val LoginPageRoot = Paths.get("mainpage")
 
-  private val TikaConfigFileName = Paths.get("tika.xml")
+  private val TikaConfigFileName = Paths.get("tika.json")
   private val XMPPConfigKey = "xmpp-config"
   private val DataStoreConfigKey = "data-store-config"
 

@@ -2,7 +2,7 @@ package tela.datastore
 
 import java.net.URI
 import java.nio.file.Paths
-import org.apache.tika.metadata.TikaCoreProperties
+import org.apache.tika.metadata.{FileSystem, TikaCoreProperties}
 import org.eclipse.rdf4j.model.util.Models
 import org.eclipse.rdf4j.model.{IRI, Literal, Model, Value}
 import org.eclipse.rdf4j.model.util.Values.iri
@@ -52,7 +52,7 @@ trait DataStoreBaseSpec extends BaseSpec {
   }
 
   protected val TestDataRoot = Paths.get("datastore/src/test/data")
-  protected val TestTikaConfigFile = TestDataRoot.resolve("tika.xml")
+  protected val TestTikaConfigFile = TestDataRoot.resolve("tika.json")
 
   protected val TestHtmlFileName = Paths.get("testHTMLFile.html")
   protected val TestHtmlFile = TestDataRoot.resolve(TestHtmlFileName)
@@ -103,11 +103,12 @@ trait DataStoreBaseSpec extends BaseSpec {
   protected val GzipFileContentType = "application/gzip"
   protected val TarFileContentType = "application/x-tar"
 
-  protected val GenericFileDataMap = ComplexObject(GenericMediaFileType, Map(
+  protected val GenericFileDataMap = ComplexObject(GenericMediaFileType, Vector(
     DataLocationPredicate -> SimpleObject(Vector(DataLocationPredicateKey)),
     FileNamePredicate -> SimpleObject(Vector(FileNamePredicateKey)),
     FileFormatPredicate -> SimpleObject(Vector(FileFormatPredicateKey)),
     TextContentPredicate -> SimpleObject(Vector(TextContentPredicateKey)),
+    LastModifiedPredicate -> SimpleObject(Vector(FileSystem.MODIFIED.getName), DataType.DateTime),
     LastModifiedPredicate -> SimpleObject(Vector(TikaCoreProperties.MODIFIED.getName), DataType.DateTime)))
 
   protected val MP3ContentType = "audio/mpeg"
@@ -116,21 +117,21 @@ trait DataStoreBaseSpec extends BaseSpec {
   protected val GenrePredicate = SchemaDotOrgBase.resolve("genre")
 
   protected val PersonObjectType = SchemaDotOrgBase.resolve("Person")
-  protected val MP3FileDataMap = ComplexObject(MP3ObjectType, Map(
+  protected val MP3FileDataMap = ComplexObject(MP3ObjectType, Vector(
     GenrePredicate -> SimpleObject(Vector("xmpDM:genre")),
     NamePredicate -> SimpleObject(Vector("dc:title")),
-    AuthorPredicate -> ComplexObject(PersonObjectType, Map(NamePredicate -> SimpleObject(Vector("xmpDM:artist")))))
+    AuthorPredicate -> ComplexObject(PersonObjectType, Vector(NamePredicate -> SimpleObject(Vector("xmpDM:artist")))))
   )
 
-  protected val ICalDataMap = ComplexObject(GenericMediaFileType, Map(
+  protected val ICalDataMap = ComplexObject(GenericMediaFileType, Vector(
     NamePredicate -> SimpleObject(Vector(TikaCoreProperties.TITLE.getName))
   ))
 
   protected val GeoCoordinatesPredicateIri = GEO.AS_WKT
   protected val GeoCoordinatesPredicateUri = new URI(GeoCoordinatesPredicateIri.stringValue())
 
-  protected val PlainTextDataMap = ComplexObject(GenericMediaFileType, Map(
-    NamePredicate -> SimpleObject(Vector(TikaCoreProperties.RESOURCE_NAME_KEY))
+  protected val PlainTextDataMap = ComplexObject(GenericMediaFileType, Vector(
+    NamePredicate -> SimpleObject(Vector(TikaCoreProperties.RESOURCE_NAME_KEY.getName))
   ))
 
   protected val EmailContentType = "message/rfc822"
@@ -142,15 +143,15 @@ trait DataStoreBaseSpec extends BaseSpec {
   protected val CcRecipientPredicate = SchemaDotOrgBase.resolve("ccRecipient")
 
   protected val ContactPointObjectType = new URI("http://schema.org/ContactPoint")
-  protected val EmailDataMap = ComplexObject(EmailObjectType, Map(
+  protected val EmailDataMap = ComplexObject(EmailObjectType, Vector(
     DateSentPredicate -> SimpleObject(Vector(TikaCoreProperties.CREATED.getName), DataType.DateTime),
     SenderPredicate -> ComplexObject(PersonObjectType,
-      Map(EmailPredicate -> SimpleObject(Vector("Message:From-Email")),
-        NamePredicate -> SimpleObject(Vector("Message:From-Name")))),
+      Vector(EmailPredicate -> SimpleObject(Vector("message:from-email")),
+        NamePredicate -> SimpleObject(Vector("message:from-name")))),
     ToRecipientPredicate -> ComplexObject(ContactPointObjectType,
-      Map(EmailPredicate -> SimpleObject(Vector("Message-To"), multiplicityStrategy = Split))),
+      Vector(EmailPredicate -> SimpleObject(Vector("message:to"), multiplicityStrategy = Split))),
     CcRecipientPredicate -> ComplexObject(ContactPointObjectType,
-      Map(EmailPredicate -> SimpleObject(Vector("Message-Cc"), multiplicityStrategy = Split))))
+      Vector(EmailPredicate -> SimpleObject(Vector("message:cc"), multiplicityStrategy = Split))))
   )
 
   protected val DateCreatedPredicate = SchemaDotOrgBase.resolve("dateCreated")

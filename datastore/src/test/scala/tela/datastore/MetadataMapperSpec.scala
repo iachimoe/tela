@@ -49,7 +49,7 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
   }
 
   it should "override generic mapping when specific mapping exists for field" in {
-    val specificFileDataMap = ComplexObject(new URI("http://me.org/contrarianType"), Map(
+    val specificFileDataMap = ComplexObject(new URI("http://me.org/contrarianType"), Vector(
       SchemaDotOrgBase.resolve("urlWasABadChoiceAnyway") -> SimpleObject(Vector(DataLocationPredicateKey)),
       new URI("http://justTellMeTheFreakinFileFormat") -> SimpleObject(Vector(FileFormatPredicateKey))))
 
@@ -63,7 +63,7 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
 
   it should "map text fields" in {
     val metadata = Map("name" -> Vector("Bob Dylan"), "genre" -> Vector("Rock"))
-    val map = ComplexObject(MP3ObjectType, Map(NamePredicate -> SimpleObject(Vector("name")), GenrePredicate -> SimpleObject(Vector("genre"))))
+    val map = ComplexObject(MP3ObjectType, Vector(NamePredicate -> SimpleObject(Vector("name")), GenrePredicate -> SimpleObject(Vector("genre"))))
     val result = new MetadataMapper(GenericFileDataMap, Map(MP3ContentType -> map)).convertMetadataToRDF(
       URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
 
@@ -77,7 +77,7 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
       "aDecimal" -> Vector("2.71828", "42.001", "invalidDecimal"),
       "aBoolean" -> Vector("true", "false", "invalidBoolean"))
 
-    val typeMappings = ComplexObject(MP3ObjectType, Map(
+    val typeMappings = ComplexObject(MP3ObjectType, Vector(
       new URI("http://myInt") -> SimpleObject(Vector("anInt"), dataType = DataType.Integer),
       new URI("http://myDecimal") -> SimpleObject(Vector("aDecimal"), dataType = DataType.Decimal),
       new URI("http://myBool") -> SimpleObject(Vector("aBoolean"), dataType = DataType.Bool)
@@ -102,8 +102,8 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
   it should "create RDF Blank node when mapping is to ComplexObject" in {
     val metadata = Map("xmpDM:artist" -> Vector("Bob Dylan"))
     val mapper = new MetadataMapper(GenericFileDataMap, Map(MP3ContentType ->
-      ComplexObject(MP3ObjectType, Map(
-        AuthorPredicate -> ComplexObject(PersonObjectType, Map(NamePredicate -> SimpleObject(Vector("xmpDM:artist"), multiplicityStrategy = Split)))
+      ComplexObject(MP3ObjectType, Vector(
+        AuthorPredicate -> ComplexObject(PersonObjectType, Vector(NamePredicate -> SimpleObject(Vector("xmpDM:artist"), multiplicityStrategy = Split)))
       )))
     )
     val result = mapper.convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
@@ -119,8 +119,8 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
   it should "not create an empty child node" in {
     val metadata = Map.empty[String, Vector[String]]
     val mapper = new MetadataMapper(GenericFileDataMap, Map(MP3ContentType ->
-      ComplexObject(MP3ObjectType, Map(
-        AuthorPredicate -> ComplexObject(PersonObjectType, Map(NamePredicate -> SimpleObject(Vector("xmpDM:artist"), multiplicityStrategy = Aggregate)))
+      ComplexObject(MP3ObjectType, Vector(
+        AuthorPredicate -> ComplexObject(PersonObjectType, Vector(NamePredicate -> SimpleObject(Vector("xmpDM:artist"), multiplicityStrategy = Aggregate)))
       )))
     )
     val result = mapper.convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
@@ -134,10 +134,40 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
     val metadata = Map("Creation-Date" -> dates)
 
     val result = new MetadataMapper(GenericFileDataMap, Map(
-      MP3ContentType -> ComplexObject(MP3ObjectType, Map(DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime))))
+      MP3ContentType -> ComplexObject(MP3ObjectType, Vector(DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime))))
     ).convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
 
     assertDateObjects(dates.map(s => s.substring(0, s.length-1) + ".000Z"), result, URNWithTestUUIDAsURI, DateCreatedPredicate)
+  }
+
+  it should "convert dates with a non-UTC offset to the equivalent UTC instant" in {
+    val metadata = Map("Creation-Date" -> Vector("2010-08-08T15:35:33+02:00"))
+
+    val result = new MetadataMapper(GenericFileDataMap, Map(
+      MP3ContentType -> ComplexObject(MP3ObjectType, Vector(DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime))))
+    ).convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
+
+    assertDateObjects(Vector("2010-08-08T13:35:33.000Z"), result, URNWithTestUUIDAsURI, DateCreatedPredicate)
+  }
+
+  it should "map dates without a time to midnight UTC on that date" in {
+    val metadata = Map("Creation-Date" -> Vector("2010-08-08"))
+
+    val result = new MetadataMapper(GenericFileDataMap, Map(
+      MP3ContentType -> ComplexObject(MP3ObjectType, Vector(DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime))))
+    ).convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
+
+    assertDateObjects(Vector("2010-08-08T00:00:00.000Z"), result, URNWithTestUUIDAsURI, DateCreatedPredicate)
+  }
+
+  it should "map dates without a time but with an offset to midnight UTC on the date given, ignoring the offset" in {
+    val metadata = Map("Creation-Date" -> Vector("2010-08-08+02:00", "2011-08-08-05:00"))
+
+    val result = new MetadataMapper(GenericFileDataMap, Map(
+      MP3ContentType -> ComplexObject(MP3ObjectType, Vector(DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime))))
+    ).convertMetadataToRDF(URNWithTestUUID, Some(MP3ContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
+
+    assertDateObjects(Vector("2010-08-08T00:00:00.000Z", "2011-08-08T00:00:00.000Z"), result, URNWithTestUUIDAsURI, DateCreatedPredicate)
   }
 
   it should "map GPS coordinates to GeoSPARQL compatible values" in {
@@ -145,7 +175,7 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
 
     val result = new MetadataMapper(GenericFileDataMap, Map("thing/place" ->
       ComplexObject(PlaceObjectType,
-        Map(GeoCoordinatesPredicateUri -> SimpleObject(Vector("GPS Latitude", "GPS Longitude"), DataType.Geo)))
+        Vector(GeoCoordinatesPredicateUri -> SimpleObject(Vector("GPS Latitude", "GPS Longitude"), DataType.Geo)))
     )).convertMetadataToRDF(URNWithTestUUID, Some("thing/place"), metadata, None, HashOfTestMP3, TestMP3FileName.toString)
 
     val expectedResult = new LinkedHashModel()
@@ -158,7 +188,7 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
 
   it should "ignore fields in the mapping that are missing from the data" in {
     val metadata = Map("name" -> Vector("Bob Dylan"))
-    val map = ComplexObject(MP3ObjectType, Map(
+    val map = ComplexObject(MP3ObjectType, Vector(
       NamePredicate -> SimpleObject(Vector("name")),
       GenrePredicate -> SimpleObject(Vector("genre")),
       DateCreatedPredicate -> SimpleObject(Vector("Creation-Date"), DataType.DateTime),
@@ -174,8 +204,8 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
   it should "handle multiple string values differently depending on multiplicityStrategy" in {
     def mapData(metadata: Map[String, Vector[String]], multiplicityStrategy: MultiplicityStrategy) = {
       val mapper = new MetadataMapper(GenericFileDataMap, Map(MP3ContentType ->
-        ComplexObject(MP3ObjectType, Map(
-          AuthorPredicate -> ComplexObject(PersonObjectType, Map(
+        ComplexObject(MP3ObjectType, Vector(
+          AuthorPredicate -> ComplexObject(PersonObjectType, Vector(
             NamePredicate -> SimpleObject(Vector("xmpDM:artist"), multiplicityStrategy = multiplicityStrategy)))
         )))
       )
@@ -219,8 +249,8 @@ class MetadataMapperSpec extends DataStoreBaseSpec {
     def mapData(metadata: Map[String, Vector[String]], multiplicityStrategy: MultiplicityStrategy) = {
       val mapper = new MetadataMapper(GenericFileDataMap, Map(ICalContentType ->
         ComplexObject(EventObjectType,
-          Map(LocationPredicate -> ComplexObject(PlaceObjectType,
-            Map(GeoCoordinatesPredicateUri ->
+          Vector(LocationPredicate -> ComplexObject(PlaceObjectType,
+            Vector(GeoCoordinatesPredicateUri ->
               SimpleObject(Vector("GPS Latitude", "GPS Longitude"), DataType.Geo, multiplicityStrategy)))))
       ))
       mapper.convertMetadataToRDF(URNWithTestUUID, Some(ICalContentType), metadata, None, HashOfTestMP3, TestMP3FileName.toString)

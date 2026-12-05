@@ -1,6 +1,6 @@
 name := "runner"
 
-libraryDependencies += "org.playframework" %% "play-guice" % "3.0.11"
+libraryDependencies += "org.playframework" %% "play-guice" % "3.0.12"
 
 // Sadly at the time of writing this FileSystemProvider doesn't get picked up in Play framework dev mode by default
 // The workaround I have found is to set the SBT_OPTS environment variable to something like:

@@ -3,8 +3,8 @@ package tela.datastore
 import org.apache.tika.mime.MediaType
 
 import java.time.format.DateTimeFormatter
-import java.time.{LocalDateTime, ZoneId, ZoneOffset}
-import java.util.{GregorianCalendar, TimeZone}
+import java.time.{LocalDate, LocalDateTime, OffsetDateTime, ZoneOffset}
+import java.util.GregorianCalendar
 import org.eclipse.rdf4j.model.*
 import org.eclipse.rdf4j.model.impl.{LinkedHashModel, SimpleValueFactory}
 import org.eclipse.rdf4j.model.vocabulary.{GEO, RDF}
@@ -34,7 +34,8 @@ object MetadataMapper {
     s"POINT($longitudeAsDecimal $latitudeAsDecimal)"
   }
 
-  //TODO One of the libraries being pulled in by tika (e.g. metadata-extractor) may be able to do this for us
+  // It seems that, if the coordinates are already in a decimal form, this will return the correct value as a decimal
+  // I don't believe that this was tested for, but it seems that in practice we rely on it.
   private def coordinateAsDecimal(coordinate: String): BigDecimal = {
     val decimalValue = sumComponents(convertAllComponentsToDegrees(convertToDMSComponents(coordinate)))
     if (decimalValue.scale > 5) decimalValue.setScale(5, RoundingMode.HALF_UP) else decimalValue
@@ -55,15 +56,13 @@ object MetadataMapper {
 
 class MetadataMapper(private val genericMediaItemDataMapping: ComplexObject, private val dataMapping: Map[String, ComplexObject]) {
   private val valueFactory = SimpleValueFactory.getInstance()
-  private val calendar = new GregorianCalendar
-  calendar.setTimeZone(TimeZone.getTimeZone(ZoneId.of("UTC")))
 
   def convertMetadataToRDF(uri: String, maybeFileFormat: Option[String], metadata: Map[String, Vector[String]], textContent: Option[String], hash: String, filename: String): LinkedHashModel = {
     val fileFormat = maybeFileFormat.getOrElse(OctetStreamContentType)
     val combinedDataMapping = dataMapping.get(MediaType.parse(fileFormat).getBaseType.toString).map(mappingForMediaType => {
       ComplexObject(mappingForMediaType.objectType,
         mappingForMediaType.children ++
-          genericMediaItemDataMapping.children.filterNot(mapping => mappingForMediaType.children.values.toVector.contains(mapping._2)))
+          genericMediaItemDataMapping.children.filterNot(mapping => mappingForMediaType.children.map(_._2).contains(mapping._2)))
     }).getOrElse(genericMediaItemDataMapping)
 
     val baseKeys = Vector(Some(DataLocationPredicateKey -> hash),
@@ -118,7 +117,7 @@ class MetadataMapper(private val genericMediaItemDataMapping: ComplexObject, pri
       }
     }
 
-    val childStatements = objectSpec.children.toVector.flatMap {
+    val childStatements = objectSpec.children.flatMap {
       case (predicate, objectDefinition) => generateStatementsForObjectDefinition(predicate, objectDefinition)
     }
 
@@ -142,17 +141,23 @@ class MetadataMapper(private val genericMediaItemDataMapping: ComplexObject, pri
     properties.headOption.flatMap(metadata.get).map(_.flatMap(stringToMaybeLiteral)).getOrElse(Vector.empty)
   }
 
-  //TODO I believe that because we are explicitly setting the timezone on the calendar object to UTC on construction,
-  //we are potentially assuming that the given time is UTC regardless of the original
-  //timezone, thus potentially storing incorrect information about non-UTC times.
-  //The best approach might be to switch from using LocalDateTime to ZonedDateTime
   private def getUTCDateTimeLiteralsFromMetadata(metadata: Map[String, Vector[String]], properties: Vector[String]): Vector[Literal] =
     properties.headOption.flatMap(metadata.get).map(rawValues => {
       rawValues.map(rawValue => {
-        calendar.setTimeInMillis(LocalDateTime.parse(rawValue, DateTimeFormatter.ISO_DATE_TIME).toInstant(ZoneOffset.UTC).toEpochMilli)
-        valueFactory.createLiteral(datatypeFactory.newXMLGregorianCalendar(calendar))
+        val utcDateTime = parseAsUTC(rawValue)
+        valueFactory.createLiteral(datatypeFactory.newXMLGregorianCalendar(GregorianCalendar.from(utcDateTime.toZonedDateTime)))
       })
     }).getOrElse(Vector.empty)
+
+  //Values with an offset (or zone) are converted to the equivalent UTC instant, values without one are assumed to be UTC.
+  //Values without a time are taken as midnight UTC on the given date, ignoring any offset so that the date doesn't change.
+  private def parseAsUTC(rawValue: String): OffsetDateTime =
+    Try(DateTimeFormatter.ISO_DATE_TIME.parseBest(rawValue, OffsetDateTime.from, LocalDateTime.from))
+      .getOrElse(LocalDate.parse(rawValue, DateTimeFormatter.ISO_DATE)) match {
+      case withOffset: OffsetDateTime => withOffset.withOffsetSameInstant(ZoneOffset.UTC)
+      case withoutOffset: LocalDateTime => withoutOffset.atOffset(ZoneOffset.UTC)
+      case dateOnly: LocalDate => dateOnly.atStartOfDay.atOffset(ZoneOffset.UTC)
+    }
 
   private def getGeoLiteralsFromMetadata(metadata: Map[String, Vector[String]], properties: Vector[String]): Vector[Literal] = {
     //TODO This will blow up if the user hasn't set up their mapping configuration appropriately (i.e. it doesn't have two elements in properties)

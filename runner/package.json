@@ -1,12 +1,12 @@
 {
   "devDependencies": {
-    "esbuild": "^0.28.1"
+    "esbuild": "^0.28.2"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.2.0",
-    "@tiptap/core": "^3.26.1",
-    "@tiptap/pm": "^3.26.1",
-    "@tiptap/starter-kit": "^3.26.1",
-    "bootstrap": "^5.3.8"
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "bootstrap": "^5.3.9"
   }
 }

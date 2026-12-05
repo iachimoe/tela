@@ -26,12 +26,20 @@
         ],
         "dataType": "Text"
       },
-      "http://schema.org/dateModified": {
-        "properties": [
-          "dcterms:modified"
-        ],
-        "dataType": "DateTime"
-      }
+      "http://schema.org/dateModified": [
+        {
+          "properties": [
+            "fs:modified"
+          ],
+          "dataType": "DateTime"
+        },
+        {
+          "properties": [
+            "dcterms:modified"
+          ],
+          "dataType": "DateTime"
+        }
+      ]
     }
   },
 
@@ -181,7 +189,7 @@
                 "children": {
                   "http://www.opengis.net/ont/geosparql#asWKT": {
                     "properties": [
-                      "GPS:GPS Latitude", "GPS:GPS Longitude"
+                      "geo:lat", "geo:long"
                     ],
                     "dataType": "Geo"
                   }
@@ -258,7 +266,7 @@
             "children": {
               "http://schema.org/email": {
                 "properties": [
-                  "Message-To"
+                  "message:to"
                 ],
                 "dataType": "Text"
               }
@@ -269,7 +277,7 @@
             "children": {
               "http://schema.org/email": {
                 "properties": [
-                  "Message-Cc"
+                  "message:cc"
                 ],
                 "dataType": "Text"
               }
@@ -280,13 +288,13 @@
             "children": {
               "http://schema.org/email": {
                 "properties": [
-                  "Message:From-Email"
+                  "message:from-email"
                 ],
                 "dataType": "Text"
               },
               "http://schema.org/name": {
                 "properties": [
-                  "Message:From-Name"
+                  "message:from-name"
                 ],
                 "dataType": "Text"
               }

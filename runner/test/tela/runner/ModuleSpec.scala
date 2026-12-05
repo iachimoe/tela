@@ -31,10 +31,10 @@ class ModuleSpec extends BaseSpec {
 
     Module.loadDataStoreSettings(testConfig, getResource("mappings.json")) should ===(
       DataStoreSettings(Paths.get("/opt/datastore"),
-        ComplexObject(new URI("http://schema.org/MediaObject"), Map(new URI("http://schema.org/alternateName") -> SimpleObject(Vector(DataLocationPredicateKey), DataType.Text))),
+        ComplexObject(new URI("http://schema.org/MediaObject"), Vector(new URI("http://schema.org/alternateName") -> SimpleObject(Vector(DataLocationPredicateKey), DataType.Text))),
         Map(
-          "text/plain" -> ComplexObject(new URI("http://schema.org/MediaObject"), Map(new URI("http://schema.org/name") -> SimpleObject(Vector("resourceName"), DataType.Text))),
-          "audio/mpeg" -> ComplexObject(new URI("http://schema.org/AudioObject"), Map(new URI("http://schema.org/name") -> SimpleObject(Vector("dc:title"), DataType.Text)))
+          "text/plain" -> ComplexObject(new URI("http://schema.org/MediaObject"), Vector(new URI("http://schema.org/name") -> SimpleObject(Vector("resourceName"), DataType.Text))),
+          "audio/mpeg" -> ComplexObject(new URI("http://schema.org/AudioObject"), Vector(new URI("http://schema.org/name") -> SimpleObject(Vector("dc:title"), DataType.Text)))
         )
       )
     )
